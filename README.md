@@ -51,3 +51,12 @@ This project is released under the **MIT License**.
 ## Author
 
 **Roxana Khaleghi**
+
+## Tests
+
+The tests inject a fake model, so they run without downloading any weights:
+
+```bash
+pip install pytest
+pytest -q
+```
