@@ -8,6 +8,8 @@ Correct English grammar in informal or spoken text using a fine-tuned transforme
 ## Features
 
 - Wraps the `vennify/t5-base-grammar-correction` sequence-to-sequence model
+- Works with both transformers 4.x (the `text2text-generation` pipeline) and transformers 5.x,
+  where that pipeline task was removed (falls back to running the seq2seq model directly)
 - Accepts a plain string and returns the corrected string, or a typed `Correction`
   (`original`, `corrected`, `changed`) from `correct_detailed`
 - Deterministic output (greedy decoding, no sampling)

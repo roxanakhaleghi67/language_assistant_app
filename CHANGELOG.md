@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+- Fallback for transformers v5, which removed the `text2text-generation` pipeline task: the
+  corrector now runs the seq2seq model directly (`_Seq2SeqPipeline`), with tests for the fallback
+  and for unrelated pipeline errors being re-raised.
 - `Correction` frozen dataclass (`original`, `corrected`, `changed`) and
   `GrammarCorrector.correct_detailed()`. `correct()` keeps returning the corrected string.
 - Validation for empty/invalid model names, non-string or null `generated_text` results and

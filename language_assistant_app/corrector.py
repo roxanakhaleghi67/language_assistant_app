@@ -25,6 +25,39 @@ class Correction:
     changed: bool
 
 
+def _generate(model, **kwargs):
+    """Call ``model.generate`` without tracking gradients when PyTorch is present."""
+    try:
+        import torch
+    except ImportError:  # pragma: no cover - exercised only without torch installed
+        return model.generate(**kwargs)
+    with torch.no_grad():
+        return model.generate(**kwargs)
+
+
+class _Seq2SeqPipeline:
+    """Minimal stand-in for the ``text2text-generation`` pipeline.
+
+    transformers v5 removed that pipeline task, so this adapter runs the
+    sequence-to-sequence model directly with the same call signature the
+    corrector expects: ``(prompt, max_length=..., do_sample=...)`` returning
+    ``[{"generated_text": ...}]``.
+    """
+
+    def __init__(self, model_name: str):
+        from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
+
+        self._tokenizer = AutoTokenizer.from_pretrained(model_name)
+        self._model = AutoModelForSeq2SeqLM.from_pretrained(model_name)
+        self._model.eval()
+
+    def __call__(self, prompt, max_length=128, do_sample=False, **kwargs):
+        inputs = self._tokenizer(prompt, return_tensors="pt", truncation=True)
+        generated = _generate(self._model, **inputs, max_length=max_length, do_sample=do_sample)
+        text = self._tokenizer.decode(generated[0], skip_special_tokens=True)
+        return [{"generated_text": text}]
+
+
 class GrammarCorrector:
     """Correct the grammar of an English sentence."""
 
@@ -38,7 +71,15 @@ class GrammarCorrector:
         if self._corrector is None:
             from transformers import pipeline
 
-            self._corrector = pipeline("text2text-generation", model=self.model_name)
+            try:
+                self._corrector = pipeline("text2text-generation", model=self.model_name)
+            except (KeyError, ValueError) as exc:
+                # transformers v5 removed the ``text2text-generation`` pipeline
+                # task; fall back to a direct seq2seq generate loop when that is
+                # the reported reason, and re-raise anything else.
+                if "text2text-generation" not in str(exc):
+                    raise
+                self._corrector = _Seq2SeqPipeline(self.model_name)
         return self._corrector
 
     def correct_detailed(self, text: str, max_length: int = 128) -> Correction:
